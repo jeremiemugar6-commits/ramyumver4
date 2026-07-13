@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - RAM-YUM Store</title>
+    <link rel="stylesheet" href="assets/css/main.css">
+    <link rel="stylesheet" href="assets/css/auth.css">
+    
+    <!-- Added custom style for the password toggle eye icon -->
+    <style>
+        .password-wrapper {
+            position: relative;
+            width: 100%;
+        }
+        .password-wrapper input {
+            width: 100%;
+            padding-right: 45px; /* Make room for the icon */
+        }
+        .toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: #9CA3AF;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s;
+        }
+        .toggle-password:hover {
+            color: var(--text-primary);
+        }
+        .toggle-password svg {
+            width: 20px;
+            height: 20px;
+            stroke-width: 2;
+        }
+    </style>
+</head>
+<body>
+<div class="auth-container">
+    <div class="auth-card">
+        <img src="assets/images/logo.jpg" alt="RAM-YUM Logo" style="width: 120px; height: 120px; object-fit: contain; margin: 0 auto 20px; display: block;">
+        <h2 class="auth-title">RAM-YUM Store</h2>
+        <p class="auth-subtitle">Sign in to your account</p>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="username" class="form-label">Username or Email</label>
+                <input type="text" id="username" class="form-input" placeholder="Enter your username" required>
+                <div class="input-error-text">Username is required.</div>
+            </div>
+            
+            <div class="form-group">
+                <label for="password" class="form-label">Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" class="form-input" placeholder="Enter your password" required>
+                    
+                    <!-- Show Password Toggle Button -->
+                    <button type="button" class="toggle-password" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </button>
+                </div>
+                <div class="input-error-text">Password is required.</div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--text-secondary); cursor: pointer;">
+                    <input type="checkbox" id="rememberMe"> Remember Me
+                </label>
+                <a href="forgot-password.html" style="color: var(--primary-red); text-decoration: none; font-size: 0.9rem;">Forgot Password?</a>
+            </div>
+            
+            <button type="submit" id="loginBtn" class="btn-primary">LOGIN</button>
+        </form>
+        <div class="auth-footer">Don't have an account? <a href="signup.html">Sign Up</a></div>
+    </div>
+</div>
+
+<script type="module">
+    import { DataService } from './assets/js/utils/data-service.js';
+    import { Validator } from './assets/js/utils/validator.js';
+    import { store } from './assets/js/store.js';
+    import { toast } from './assets/js/components/toast.js';
+
+    const dataService = new DataService();
+    const form = document.getElementById('loginForm');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+
+    // --- SHOW PASSWORD TOGGLE LOGIC ---
+    togglePasswordBtn.addEventListener('click', function() {
+        // Toggle the type attribute
+        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        passwordInput.setAttribute('type', type);
+        
+        // Toggle the icon (Switch between Eye and Eye-Off)
+        this.innerHTML = type === 'password' 
+            ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>` // Eye
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`; // Eye-off
+    });
+
+    // --- SESSION TIMER ---
+    let sessionTimer;
+    const SESSION_DURATION = 30 * 60 * 1000;
+    const startSessionTimer = () => { if (sessionTimer) clearTimeout(sessionTimer); sessionTimer = setTimeout(() => { handleLogout('Session Expired'); }, SESSION_DURATION); };
+    const handleLogout = (message) => { store.dispatch({ isAuthenticated: false, user: null, role: null }); localStorage.removeItem('ramYumSession'); toast.show(message || 'You have been logged out.', 'info'); window.location.href = 'index.html'; };
+    document.addEventListener('click', startSessionTimer);
+    document.addEventListener('keypress', startSessionTimer);
+
+    // --- LOGIN FORM SUBMISSION ---
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value.trim();
+        const validationResult = Validator.validateForm({ username, password }, { username: 'required', password: 'required' });
+        if (!validationResult.isValid) {
+            for (let field in validationResult.errors) {
+                const input = document.getElementById(field);
+                if (input) { input.classList.add('error'); const errorText = input.closest('.form-group')?.querySelector('.input-error-text'); if (errorText) { errorText.textContent = validationResult.errors[field]; errorText.classList.add('show'); } }
+            }
+            return;
+        }
+        document.querySelectorAll('.form-input').forEach(el => el.classList.remove('error'));
+        document.querySelectorAll('.input-error-text').forEach(el => el.classList.remove('show'));
+        loginBtn.textContent = 'Logging in...';
+        loginBtn.disabled = true;
+        setTimeout(async () => {
+            const db = dataService.getDB();
+            const user = db.users.find(u => (u.username === username || u.email === username) && btoa(password) === u.password);
+            if (user) {
+                const session = { userId: user.id, token: btoa(`${user.id}-${Date.now()}`), expires: Date.now() + SESSION_DURATION };
+                localStorage.setItem('ramYumSession', JSON.stringify(session));
+                store.dispatch({ isAuthenticated: true, user: user, role: user.role });
+                toast.show(`Welcome back, ${user.name}!`, 'success');
+                window.location.href = 'dashboard.html';
+            } else {
+                toast.show('Invalid username or password.', 'error');
+                loginBtn.textContent = 'LOGIN';
+                loginBtn.disabled = false;
+                if (!db.users.find(u => u.username === username || u.email === username)) { usernameInput.classList.add('error'); const errorText = usernameInput.closest('.form-group')?.querySelector('.input-error-text'); if (errorText) { errorText.textContent = 'User not found.'; errorText.classList.add('show'); } } 
+                else { passwordInput.classList.add('error'); const errorText = passwordInput.closest('.form-group')?.querySelector('.input-error-text'); if (errorText) { errorText.textContent = 'Incorrect password.'; errorText.classList.add('show'); } }
+            }
+        }, 800);
+    });
+
+    // Clear validation errors on input
+    document.querySelectorAll('.form-input').forEach(input => {
+        input.addEventListener('input', () => {
+            input.classList.remove('error');
+            input.closest('.form-group')?.querySelector('.input-error-text')?.classList.remove('show');
+        });
+    });
+</script>
+</body>
+</html>

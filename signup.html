@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up - RAM-YUM Store</title>
+    <link rel="stylesheet" href="assets/css/main.css">
+    <link rel="stylesheet" href="assets/css/auth.css">
+</head>
+<body>
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <!-- Logo Placeholder -->
+            <div style="width: 100px; height: 100px; background: #B91C1C; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px;">
+                RAM-YUM
+            </div>
+            
+            <h2 class="auth-title">Create Account</h2>
+            <p class="auth-subtitle">Register for the RAM-YUM Store system</p>
+
+            <form id="signupForm">
+                <div class="form-group">
+                    <label for="fullName" class="form-label">Full Name *</label>
+                    <input type="text" id="fullName" class="form-input" placeholder="Enter your full name" required>
+                    <div class="input-error-text">Full name is required.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="email" class="form-label">Email Address *</label>
+                    <input type="email" id="email" class="form-input" placeholder="Enter your email" required>
+                    <div class="input-error-text">Valid email is required.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="username" class="form-label">Username *</label>
+                    <input type="text" id="username" class="form-input" placeholder="Choose a username" required>
+                    <div class="input-error-text">Username is required.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="form-label">Password *</label>
+                    <input type="password" id="password" class="form-input" placeholder="Create a password" required>
+                    <div class="input-error-text">Password must be 8+ chars, include uppercase, lowercase, and number.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword" class="form-label">Confirm Password *</label>
+                    <input type="password" id="confirmPassword" class="form-input" placeholder="Confirm your password" required>
+                    <div class="input-error-text">Passwords must match.</div>
+                </div>
+
+                <button type="submit" id="signupBtn" class="btn-primary">SIGN UP</button>
+            </form>
+
+            <div class="auth-footer">
+                Already have an account? <a href="index.html">Log In</a>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { DataService } from './assets/js/utils/data-service.js';
+        import { Validator } from './assets/js/utils/validator.js';
+        import { toast } from './assets/js/components/toast.js';
+
+        const dataService = new DataService();
+        const form = document.getElementById('signupForm');
+        const fullNameInput = document.getElementById('fullName');
+        const emailInput = document.getElementById('email');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const confirmPasswordInput = document.getElementById('confirmPassword');
+        const signupBtn = document.getElementById('signupBtn');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const fullName = fullNameInput.value.trim();
+            const email = emailInput.value.trim();
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value.trim();
+            const confirmPassword = confirmPasswordInput.value.trim();
+            
+            // Validate all inputs using Validator
+            const validationResult = Validator.validateForm(
+                { fullName, email, username, password }, 
+                { fullName: 'required', email: 'required|email', username: 'required', password: 'required|password' }
+            );
+
+            // Check Password Confirmation manually
+            if (password && confirmPassword && !Validator.confirmPassword(password, confirmPassword)) {
+                confirmPasswordInput.classList.add('error');
+                const errorText = confirmPasswordInput.closest('.form-group')?.querySelector('.input-error-text');
+                if (errorText) { errorText.textContent = 'Passwords do not match.'; errorText.classList.add('show'); }
+                return;
+            } else {
+                confirmPasswordInput.classList.remove('error');
+                confirmPasswordInput.closest('.form-group')?.querySelector('.input-error-text')?.classList.remove('show');
+            }
+
+            if (!validationResult.isValid) {
+                // Highlight errors
+                for (let field in validationResult.errors) {
+                    const input = document.getElementById(field);
+                    if (input) {
+                        input.classList.add('error');
+                        const errorText = input.closest('.form-group')?.querySelector('.input-error-text');
+                        if (errorText) { errorText.textContent = validationResult.errors[field]; errorText.classList.add('show'); }
+                    }
+                }
+                return;
+            }
+
+            // Remove error states
+            document.querySelectorAll('.form-input').forEach(el => el.classList.remove('error'));
+            document.querySelectorAll('.input-error-text').forEach(el => el.classList.remove('show'));
+
+            signupBtn.textContent = 'Creating Account...';
+            signupBtn.disabled = true;
+
+            // --- SIMULATED BACKEND REGISTRATION ---
+            setTimeout(async () => {
+                const db = dataService.getDB();
+                
+                // Check for duplicate Username
+                if (db.users.find(u => u.username === username)) {
+                    toast.show('Username already taken. Please choose another.', 'error');
+                    usernameInput.classList.add('error');
+                    const errorText = usernameInput.closest('.form-group')?.querySelector('.input-error-text');
+                    if (errorText) { errorText.textContent = 'Username already exists.'; errorText.classList.add('show'); }
+                    
+                    signupBtn.textContent = 'SIGN UP';
+                    signupBtn.disabled = false;
+                    return;
+                }
+
+                // Check for duplicate Email
+                if (db.users.find(u => u.email === email)) {
+                    toast.show('Email address is already registered.', 'error');
+                    emailInput.classList.add('error');
+                    const errorText = emailInput.closest('.form-group')?.querySelector('.input-error-text');
+                    if (errorText) { errorText.textContent = 'Email already registered.'; errorText.classList.add('show'); }
+                    
+                    signupBtn.textContent = 'SIGN UP';
+                    signupBtn.disabled = false;
+                    return;
+                }
+
+                // Create the new user
+                const newUser = {
+                    name: fullName,
+                    email: email,
+                    username: username,
+                    password: btoa(password), // Simulated hashing
+                    role: 'staff', // Default role for new signups
+                    verified: false // Email verification simulation pending
+                };
+
+                try {
+                    await dataService.create('users', newUser);
+                    toast.show('Account created successfully! Please log in.', 'success');
+                    
+                    // Redirect to login after a brief delay
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 1500);
+                } catch (error) {
+                    toast.show('Failed to create account. Please try again.', 'error');
+                    signupBtn.textContent = 'SIGN UP';
+                    signupBtn.disabled = false;
+                }
+
+            }, 800); // Simulate network latency
+        });
+
+        // Clear validation errors on input
+        document.querySelectorAll('.form-input').forEach(input => {
+            input.addEventListener('input', () => {
+                input.classList.remove('error');
+                input.closest('.form-group')?.querySelector('.input-error-text')?.classList.remove('show');
+            });
+        });
+        
+    </script>
+</body>
+</html>
